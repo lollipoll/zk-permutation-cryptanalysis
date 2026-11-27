@@ -1,0 +1,555 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\hypersetup{
+  pdftitle={Three-Round Inversion Bypass, Division-Free Lucas Resultants, and Practical 8/10-Round KoalaBear and 6/9-Round Goldilocks CICO-1 Attacks on Griffin},
+  pdfauthor={Seth Rehwaldt}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Res}{\operatorname{Res}}
+\newcommand{\Norm}{\operatorname{Norm}}
+\newcommand{\row}{\operatorname{row}}
+\newcommand{\HL}{\mathrm{HL}}
+\newcommand{\CICO}{\mathrm{CICO}}
+
+\title[Three-Round Inversion Bypass and Practical CICO-1 Attacks on Griffin]{Three-Round Inversion Bypass, Division-Free Lucas Resultants, and Practical \texorpdfstring{$8/10$}{8/10}-Round KoalaBear \& \texorpdfstring{$6/9$}{6/9}-Round Goldilocks \texorpdfstring{$\CICO$-1}{CICO-1} Attacks on Griffin}
+
+\author{Seth Rehwaldt}
+\email{srehwaldt@gmail.com}
+\date{\today}
+
+\begin{document}
+
+\begin{abstract}
+We present a hierarchy of algebraic subspace trails, exact univariate tower-resultant degree collapses, saturation obstructions, and memory-frugal algorithms for the single-input/single-output Constrained-Input Constrained-Output ($\CICO$-1) problem on the arithmetization-oriented permutation Griffin~\cite{GrassiEtAl2023Griffin} over prime fields $\F_p$ of odd S-box degree $d \ge 3$ and state width $t = 4k \ge 12$.
+
+First, exploiting the block-Kronecker structure $M = (I_k + J_k) \otimes M_4^{\HL}$ of Griffin's linear layer together with alternating-zero Horst inputs and anti-symmetric block pairs, we bypass all three high-degree $x^{1/d}$ inversions in Rounds~$0$, $1$, and $2$ simultaneously on every width $t = 4k \ge 16$, obtaining a closed-form univariate tower-resultant degree $D^{(7)}(R, d) = D_3 \cdot (d(2d+1))^{R-3}$ for all $R \ge 4$. On widths $t = 4k \ge 20$, we show that two extra degree collapses occur in Round~$2$ and Round~$3$: (i)~the homogeneous quadratic parts of the Round-$2$ vanishing conditions inherit an exact $4{:}5$ rank-$1$ proportionality from $M_4^{\HL}$, dropping their bivariate resultant from degree $4$ to degree $2$ and forcing both $s_0^{(2)}$ and $s_1^{(2)}$ constant; and (ii)~the leading coefficient $[u^8]s_1^{(3)}$ is strictly affine-linear in a single decoupled sum parameter $\tau_{\mathrm{last}}$, yielding $D^{(8B)}(R, d) = (14d + 8)d(d(2d+1))^{R-4}$ (a $2.264\times$ reduction on $d=7$ that pushes $6$-round Goldilocks below $2^{23}$). On widths $t = 4k \ge 24$, we prove an additional $d$-independent quadratic annihilation of $[u^7]s_1^{(3)}$ via a degree-$4$ precomputation, reducing the degree further to $D^{(8C)}(R, d) = (12d + 8)d(d(2d+1))^{R-4}$ ($2.609\times$ below the $3$-round bypass for $d=7$).
+
+Second, we establish sharp structural barriers: $[u^6]s_1^{(3)}$ is the exact quadratic-precomputation saturation boundary; a $2$-round pure-linear bypass on the anti-symmetric plane $V_-$ reduces to the Diophantine equation $(2a-3)(2b-3)=15$ yet admits zero Block-$0$-compatible solutions across all $89{,}760$ configurations for $k \in \{5,6,7,8\}$; and final-round backward-peel fails for $\CICO$-1 because row~$0$ of both $M$ and $M^{-1}$ is completely dense.
+
+Third, we introduce four algorithmic advances: a universal division-free odd-$d$ Lucas resultant eliminating all tower inversions, a cyclic wrap-around Euclidean Half-GCD halving top-level NTT memory, an exact $127$-coset complete-field forward-NTT root-finder over KoalaBear ($p-1 = 127 \cdot 2^{24}$), and a $16$-point Radix-$2$ NTT over the degree-$7$ extension ring using $\omega_{16} = 2^{12}$ over $64$-bit Goldilocks ($p = 2^{64}-2^{32}+1$). Combining these yields $17$ zero-float verified explicit $\CICO$-1 witnesses on unmodified Griffin, highlighted by $8/10$-round KoalaBear Griffin-20 ($\deg = 29{,}172{,}150$ in $1{,}770\text{ s}$ and $< 260\text{ MB}$ RAM), $6/9$-round ($2/3$ full-round) $64$-bit Goldilocks Griffin-20 ($\deg = 8{,}180{,}550$ in $625\text{ s}$ and $< 750\text{ MB}$ RAM, shattering $2^{64}$ brute force), and $5/9$-round $64$-bit Goldilocks Griffin-24 ($\deg = 67{,}620$ in $48.7\text{ s}$). All five core algebraic foundations are machine-checked in zero-dependency Lean~4.36.0 with zero \texttt{sorry} and zero \texttt{native\_decide}.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Arithmetization-oriented permutations minimize multiplicative depth and R1CS/PLONK gate counts inside zero-knowledge proof systems over large prime fields $\F_p$. Griffin~\cite{GrassiEtAl2023Griffin} (CRYPTO~2023) combines a single high-degree inverse power map $x \mapsto x^{1/d}$ on lane~$0$ and a low-degree forward power map $x \mapsto x^d$ on lane~$1$ with a quadratic Horst layer on lanes $2, \dots, t-1$, interleaved with the Poseidon2-style block-Kronecker linear layer $M = (I_k + J_k) \otimes M_4^{\HL}$ for widths $t = 4k \ge 8$.
+
+The security of sponge-based hash functions built from a permutation $\Pi : \F_p^t \to \F_p^t$ against algebraic preimage and collision attacks is benchmarked by the Constrained-Input Constrained-Output ($\CICO$) problem. In strict $\CICO$-1, the adversary seeks a nonzero input $x \in \F_p^t$ satisfying
+\begin{equation}\label{eq:cico1}
+  x_0 = 0 \qquad \text{and} \qquad \Pi(x)_0 = 0.
+\end{equation}
+Notice that $\CICO$-1 has expected brute-force cost $O(p)$ (e.g., $2^{31}$ over KoalaBear and $2^{64}$ over $64$-bit Goldilocks), whereas full-round Griffin targets $128$-bit security with $R = 10$ rounds for $d = 3$ ($t \ge 16$) and $R = 9$ rounds for $d \in \{5, 7\}$ ($t \ge 12$).
+
+Following the \emph{Algebraic FreeLunch} framework of Bariant et al.~\cite{BariantEtAl2024FreeLunch} (CRYPTO~2024), which solved $7/10$-round Griffin via Gr\"obner bases in several hours, subsequent work explored multi-output $\CICO$ extensions (\emph{CheapLunch}~\cite{BakEtAl2025CheapLunch}) and fast multivariate resultant elimination (\emph{Resultants Meet Resultant}~\cite{BakEtAl2026Resultants}). While~\cite{BakEtAl2026Resultants} demonstrates dramatic speedups on multi-output $\CICO$-2 and structured full-target matching (SFTM) variants using Villard's bivariate resultant algorithm, the strict single-variable $\CICO$-1 frontier on wide-width Griffin ($t \in \{16, 20, 24\}$) over both $31$-bit and $64$-bit prime fields—and the exact algebraic limit of round-skipping trails within the $M = (I_k + J_k) \otimes M_4^{\HL}$ linear layer—has remained open.
+
+\subsection{Contributions}
+
+This paper settles the univariate $\CICO$-1 subspace-trail frontier for Griffin on widths $t = 4k \ge 12$ across four pillars:
+
+\begin{enumerate}
+  \item \textbf{Three-Round Inversion Bypass and Wide-Width Degree-Collapse Hierarchy (Section~\ref{sec:trails}).}
+  We establish a progression of exact closed-form univariate tower-resultant degrees for all odd $d \ge 3$ and all $R \ge 4$:
+  \begin{itemize}
+    \item \emph{Theorem~\ref{thm:thm6} ($t = 4k \ge 12$):} Alternating-zero Horst inputs linearize Round~$0$ and collapse Round~$1$ to degree $\le 3$ independent of $d$.
+    \item \emph{Theorem~\ref{thm:thm7} ($t = 4k \ge 16$):} An anti-symmetric block pair on $(\mathrm{Blk}\,1, \mathrm{Blk}\,3)$ bypasses all three $x^{1/d}$ inversions in Rounds~$0, 1, 2$, yielding exact $R$-round $\CICO$-1 degree $D^{(7)}(R, d) = D_3 \cdot (d(2d+1))^{R-3}$ ($D_3 = 9, 12, 16$ for $d = 3, 5, 7$).
+    \item \emph{Theorem~\ref{thm:thm8ab} ($t = 4k \ge 20$):} Exact $4{:}5$ rank-$1$ proportionality inherited from $M_4^{\HL}$ collapses the Round-$2$ quadratic resultant from degree $4$ to $2$, forcing both $s_0^{(2)}$ and $s_1^{(2)}$ constant ($D^{(8A)}(R, d) = 8(d(2d+1))^{R-3}$). Simultaneously, $[u^8]s_1^{(3)}$ is strictly affine-linear in a single decoupled parameter $\tau_{\mathrm{last}} = s_4^{(1)} + s_{12}^{(1)}$, annihilating $[u^8]s_1^{(3)}$ for free and dropping the degree to
+    \[
+      D^{(8B)}(R, d) = (14d + 8) \cdot d \cdot \bigl(d(2d+1)\bigr)^{R-4}.
+    \]
+    For $d = 7$ (Goldilocks), this cuts the degree by $2.264\times$ relative to Theorem~\ref{thm:thm7} and pushes $6$-round Goldilocks from $9{,}261{,}000$ down to $8{,}180{,}550 < 2^{23}$.
+    \item \emph{Theorem~\ref{thm:thm8c} ($t = 4k \ge 24$):} The extra constant-block parameters $(\tau_0, \dots, \tau_{2k-9})$ yield $d$-independent quadratics for $[u^7]s_0^{(3)}, [u^7]s_1^{(3)}$ whose homogeneous quadratic parts form a rank-$2$ subspace with the Round-$2$ quadratics $(Q_0, Q_1)$. Eliminating one variable linearly via $5Q_1 - 4Q_0 = 0$ leaves a degree-$4$ bivariate resultant that forces $\deg_u(s_0^{(3)}, s_1^{(3)}) = (8, 6)$, yielding
+    \[
+      D^{(8C)}(R, d) = (12d + 8) \cdot d \cdot \bigl(d(2d+1)\bigr)^{R-4},
+    \]
+    an additional $12.0\%$--$13.2\%$ reduction ($2.609\times$ below Theorem~\ref{thm:thm7} for $d=7$).
+  \end{itemize}
+
+  \item \textbf{Exact Saturation and Structural Obstructions (Theorem~\ref{thm:thm8d}).}
+  We prove that $[u^6]s_1^{(3)}$ is the exact algebraic ceiling for $d$-independent quadratic precomputation on $1$-pair trails (since $s_0^{(2)}[0], s_1^{(2)}[0]$ enter cubically through $y_0^{(2)}, y_1^{(2)}$). For $2$-round pure-linear bypasses, we derive the exact $M_4^{\HL}$ anti-symmetric plane Diophantine equation $(2a-3)(2b-3) = 15$ (whose integer roots include $k = 8$ and $k = 12$), yet prove by exhaustive elimination over all $89{,}760$ Block-$0$-compatible multiset configurations that zero solutions exist for $k \in \{5, 6, 7, 8\}$. Finally, we prove that final-round backward-peel cannot fix $y_0$ for $\CICO$-1 because row~$0$ of $M$ and $M^{-1}$ is $t/t$ dense.
+
+  \item \textbf{Algorithmic Engines and $17$ Verified Practical Records (Sections~\ref{sec:alg}--\ref{sec:exp}).}
+  We introduce a division-free odd-$d$ Lucas resultant (Proposition~\ref{prop:lucas}), cyclic wrap-around Euclidean Half-GCD (Proposition~\ref{prop:cyclic}), complete-field $127$-coset forward-NTT root-finding over KoalaBear (Proposition~\ref{prop:coset}), and $16$-point Radix-$2$ NTT over the Goldilocks extension ring $\mathrm{Au}_7$ using $\omega_{16} = 2^{12}$. Our multi-threaded Rust solvers extract $17$ explicit $\CICO$-1 witnesses verified in pure zero-float Python, including:
+  \begin{itemize}
+    \item \textbf{$8/10$-round KoalaBear Griffin-20} ($p = 2^{31}-2^{24}+1, d=3$): $\deg = 29{,}172{,}150$ solved in $1{,}770\text{ s}$ ($29.5\text{ min}$) at $< 260\text{ MB}$ peak RAM.
+    \item \textbf{$6/9$-round ($2/3$ full-round) $64$-bit Goldilocks Griffin-20} ($p = 2^{64}-2^{32}+1, d=7$): $\deg = 8{,}180{,}550$ solved in $625\text{ s}$ ($10.4\text{ min}$) at $< 750\text{ MB}$ peak RAM, decisively shattering $2^{64}$ brute force.
+    \item \textbf{$5/9$-round $64$-bit Goldilocks Griffin-24} (Theorem~\ref{thm:thm8c}): $\deg = 67{,}620$ solved in $48.7\text{ s}$ at $< 30\text{ MB}$ peak RAM.
+  \end{itemize}
+  Full-round streaming tower-NTT complexity drops to $2^{52.8}$ ($d=3, R=10$), $2^{60.0}$ ($d=5, R=9$), and $2^{69.5}$ ($d=7, R=9$) field operations—$58.5$ to $75.2$ bits below $2^{128}$.
+
+  \item \textbf{Zero-Dependency Lean~4.36.0 Formalization (Section~\ref{sec:formal}).}
+  All five core algebraic results (block-Kronecker inversion and zero-block-sum invariance, universal odd-$d$ division-free Lucas resultant, cyclic wrap-around Half-GCD, multi-coset DFT folding and Goldilocks $\omega_{16}$ order, and the exact $V_-$ Diophantine classification together with the degree closed forms) are formally verified in a $1{,}598$-line zero-dependency Lean~4.36.0 kernel (\texttt{CryptoAlgebra}) with zero \texttt{sorry}, zero \texttt{native\_decide}, and only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+\end{enumerate}
+
+\section{Preliminaries: Griffin and Block-Kronecker Linear Algebra}\label{sec:prelim}
+
+Let $\F_p$ be a prime field and let $d \ge 3$ be the smallest odd integer with $\gcd(d, p-1) = 1$, with inverse exponent $d^{-1} \bmod (p-1)$. Specifically, we study KoalaBear ($p_{\mathrm{KB}} = 2^{31} - 2^{24} + 1 = 2{,}130{,}706{,}433$, $d = 3$) and $64$-bit Goldilocks ($p_{\mathrm{GL}} = 2^{64} - 2^{32} + 1 = 18{,}446{,}744{,}069{,}414{,}584{,}321$, $d = 7$), as well as general $d = 5$ instances.
+
+\subsection{The Griffin Permutation}
+
+For width $t = 4k \ge 8$, the linear layer of Griffin~\cite{GrassiEtAl2023Griffin} is the block-Kronecker matrix
+\begin{equation}\label{eq:Mext}
+  M \;=\; (I_k + J_k) \otimes M_4^{\HL} \;\in\; \F_p^{t \times t},
+\end{equation}
+where $J_k$ is the $k \times k$ all-ones matrix and $M_4^{\HL}$ is the Horizen Labs $4 \times 4$ MDS circulant-like matrix
+\begin{equation}\label{eq:M4HL}
+  M_4^{\HL} \;=\;
+  \begin{pmatrix}
+    5 & 7 & 1 & 3 \\
+    4 & 6 & 1 & 1 \\
+    1 & 3 & 5 & 7 \\
+    1 & 1 & 4 & 6
+  \end{pmatrix}.
+\end{equation}
+Direct computation over $\Z$ gives $\det(M_4^{\HL}) = -64$ and an exact integral scaled inverse:
+\begin{equation}\label{eq:M4HL_inv}
+  \mathrm{adj}_8(M_4^{\HL}) \;=\;
+  \begin{pmatrix}
+    1 & -3 & 6 & -7 \\
+    -1 & 1 & -4 & 5 \\
+    6 & -7 & 1 & -3 \\
+    -4 & 5 & -1 & 1
+  \end{pmatrix},
+  \qquad
+  \mathrm{adj}_8(M_4^{\HL}) \cdot M_4^{\HL} \;=\; -8\, I_4.
+\end{equation}
+Thus $M_4^{\HL}$ is invertible over every commutative ring in which $2$ is a unit.
+
+An $R$-round Griffin permutation begins with an initial whitening layer $s^{(0)} = M x \in \F_p^t$. In each round $r \in \{0, \dots, R-1\}$, the nonlinear layer $\mathcal{S} : s^{(r)} \mapsto y^{(r)}$ computes
+\begin{align}
+  y_0^{(r)} &= \bigl(s_0^{(r)}\bigr)^{1/d}, \qquad y_1^{(r)} = \bigl(s_1^{(r)}\bigr)^d, \label{eq:griffin_s01} \\
+  y_i^{(r)} &= s_i^{(r)} \cdot G_i\bigl(L_i^{(r)}\bigr) \qquad (2 \le i < t), \label{eq:griffin_horst}
+\end{align}
+where $G_i(z) = z^2 + \alpha_i z + \beta_i$ is irreducible over $\F_p$ (with $\alpha_i = (i-1)\alpha_2$, $\beta_i = (i-1)^2\beta_2$, $\alpha_2^2 - 4\beta_2 \notin (\F_p^\times)^2$), and the Horst linear forms are
+\begin{equation}\label{eq:griffin_L}
+  L_2^{(r)} = y_0^{(r)} + y_1^{(r)}, \qquad
+  L_i^{(r)} = (i-1) y_0^{(r)} + y_1^{(r)} + s_{i-1}^{(r)} \quad (3 \le i < t).
+\end{equation}
+Finally, the round updates $s^{(r+1)} = M y^{(r)} + \mathrm{rc}^{(r)}$, with $\mathrm{rc}^{(r)} \in \F_p^t$ derived deterministically via SHAKE256. Writing a state vector as $k$ blocks $v = (v^{[0]}, \dots, v^{[k-1]})$ with $v^{[b]} \in \F_p^4$, the matrix $M$ satisfies the following elementary but decisive structural identity.
+
+\begin{lemma}[Block-Kronecker Inversion and Zero-Sum Diagonalization]\label{lem:blockkron}
+Let $R$ be any commutative ring in which $k + 1$ and $2$ are invertible, and let $M = (I_k + J_k) \otimes M_4$ with $M_4$ invertible over $R$. Then:
+\begin{enumerate}
+  \item $M^{-1} = \bigl(I_k - (k+1)^{-1} J_k\bigr) \otimes M_4^{-1}$.
+  \item For every vector $v = (v^{[0]}, \dots, v^{[k-1]}) \in R^{4k}$ satisfying $\sum_{b=0}^{k-1} v^{[b]} = 0$, the matrix $M$ acts block-diagonally:
+  \[
+    (M v)^{[b]} = M_4 v^{[b]} \qquad (0 \le b < k),
+  \]
+  and symmetrically $(M^{-1} v)^{[b]} = M_4^{-1} v^{[b]}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $(I_k + J_k)(I_k - (k+1)^{-1} J_k) = I_k + J_k - (k+1)^{-1} J_k - k(k+1)^{-1} J_k = I_k$ (using $J_k^2 = k J_k$), mixed-product Kronecker multiplication yields (1). For (2), $(M v)^{[b]} = M_4 v^{[b]} + M_4 \sum_{c=0}^{k-1} v^{[c]} = M_4 v^{[b]}$, and identically for $M^{-1}$.
+\end{proof}
+
+A direct consequence of Lemma~\ref{lem:blockkron}(2) is that whenever an anti-symmetric pair of blocks satisfies $y^{[b_1]}(u) + y^{[b_2]}(u) = c$ (constant in an indeterminate $u$) while all remaining blocks $y^{[b]}(u)$ ($b \notin \{b_1, b_2\}$) have lower degree in $u$, the high-degree terms of $y^{[b_1]}$ and $y^{[b_2]}$ cancel completely in the global block sum $\sum_{b=0}^{k-1} y^{[b]}$ and therefore \emph{never leak into Block~$0$} (or any other block outside $\{b_1, b_2\}$). This cancellation mechanism drives every theorem below.
+
+\section{Three-Round Inversion Bypass and Degree-Collapse Hierarchy}\label{sec:trails}
+
+We parameterize input states $x(u) \in \F_p[u]^t$ (with $x_0(u) = 0$) in a single indeterminate $u$, aiming to keep the state coordinates $s_0^{(r)}(u)$ and $s_1^{(r)}(u)$ constant (or of minimal degree) for as many rounds as possible before entering the iterated radical tower.
+
+\subsection{Alternating-Zero Horst Linearization (Round 0 and Round 1)}
+
+\begin{theorem}[Alternating-Zero Horst Bypass and Even-Subspace Collapse --- Thm~6]\label{thm:thm6}
+Let $t = 4k \ge 12$ and let $s^{(0)} = M x$ with $x_0 = 0$. Fix constants $c_0, c_1 \in \F_p$ and impose the linear subspace constraints
+\begin{equation}\label{eq:altzero}
+  s_0^{(0)} = c_0, \qquad s_1^{(0)} = c_1, \qquad s_{2j+1}^{(0)} = 0 \quad \text{for all } 1 \le j \le 2k-1.
+\end{equation}
+Then:
+\begin{enumerate}
+  \item The affine input subspace satisfying $x_0 = 0$ and~\eqref{eq:altzero} has dimension $2k - 2$ (parametrized by the $2k-2$ even-indexed coordinates $s_{2j}^{(0)}$ modulo one linear relation from $x_0 = 0$).
+  \item Round~$0$ is \emph{completely affine-linear} on this subspace: every $y_i^{(0)}$ ($0 \le i < t$) has degree at most $1$ in the free variables, with $y_{2j+1}^{(0)} = 0$ for all $j \ge 1$, and $y_{2j}^{(0)} = G_{2j}\bigl((2j-1)c_0^{1/d} + c_1^d\bigr) \cdot s_{2j}^{(0)}$ for all $j \ge 1$.
+  \item For $k \ge 3$, every vector $y^{(0)} - y^{(0)}_{\mathrm{const}}$ lies in the even-coordinate subspace $\bigoplus_{b=0}^{k-1} \operatorname{span}(e_0, e_2) \subset \F_p^{4k}$. Because $M_4^{\HL} \operatorname{span}(e_0, e_2)$ has dimension $2$, forcing all four coordinates of Block~$0$ of $s^{(1)} = M y^{(0)} + \mathrm{rc}^{(0)}$ to be constant imposes only $2$ linear equations on the $2k-2$ parameters—leaving a $(2k-4)$-dimensional affine subspace on which $s_0^{(1)}, s_1^{(1)}, s_2^{(1)}, s_3^{(1)}$ are constant and every Round-$1$ output $y_i^{(1)}$ has degree at most $3$ independent of $d$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Under~\eqref{eq:altzero}, $y_0^{(0)} = c_0^{1/d}$ and $y_1^{(0)} = c_1^d$ are constants. For every odd index $i = 2j+1 \ge 3$, $s_i^{(0)} = 0$ forces $y_i^{(0)} = s_i^{(0)} G_i(L_i^{(0)}) = 0$. For every even index $i = 2j \ge 2$, the Horst argument $L_{2j}^{(0)} = (2j-1)y_0^{(0)} + y_1^{(0)} + s_{2j-1}^{(0)}$ has $s_{2j-1}^{(0)} = 0$ (for $j \ge 2$, and absent for $j=1$), so $L_{2j}^{(0)}$ is constant! Consequently $G_{2j}(L_{2j}^{(0)})$ is a nonzero constant scalar, making $y_{2j}^{(0)}$ strictly linear in $s_{2j}^{(0)}$.
+
+Write $\Delta y^{(0)} = y^{(0)} - y^{(0)}(0)$. Its Block-$0$ components are $(0, 0, \Delta y_2^{(0)}, 0)^\top$, while each block $b \ge 1$ has $\Delta y^{(0),[b]} \in W_0 := \operatorname{span}(e_0, e_2)$. By~\eqref{eq:Mext},
+\[
+  \Delta s^{(1),[0]} = M_4^{\HL} \Bigl(2 \Delta y^{(0),[0]} + \sum_{b=1}^{k-1} \Delta y^{(0),[b]}\Bigr) \in M_4^{\HL}(W_0).
+\]
+Since $\dim M_4^{\HL}(W_0) = 2$, the $4$-coordinate condition $\Delta s^{(1),[0]} = 0$ is equivalent to $2$ linear equations (namely the $e_0$- and $e_2$-sums vanish). With $s_0^{(1)}, s_1^{(1)}$ constant, $y_0^{(1)}$ and $y_1^{(1)}$ are constant, so every $L_i^{(1)}$ has degree $\le 1$ and every $y_i^{(1)} = s_i^{(1)} G_i(L_i^{(1)})$ has degree $\le 3$ independent of $d$.
+\end{proof}
+
+Theorem~\ref{thm:thm6} already bypasses two $x^{1/d}$ inversions (Rounds~$0$ and~$1$), enabling $3$-round $\CICO$-1 witnesses of degree $63$ (KoalaBear Griffin-12) and $315$ ($64$-bit Goldilocks Griffin-12) in Section~\ref{sec:exp}.
+
+\subsection{Anti-Symmetric Block-Pair 3-Round Inversion Bypass (\texorpdfstring{$t = 4k \ge 16$}{t = 4k >= 16})}
+
+On widths $t = 4k \ge 16$, Theorem~\ref{thm:thm6} leaves $2k - 2 \ge 6$ free Round-$0$ variables, which is enough to force a \emph{third} consecutive inversion bypass in Round~$2$.
+
+\begin{theorem}[3-Round Inversion Bypass on Griffin-$4k$, $k \ge 4$ --- Thm~7]\label{thm:thm7}
+Let $t = 4k \ge 16$ and let $d \ge 3$ be odd. Starting from the $(2k-2)$-dimensional Round-$0$ linear subspace~\eqref{eq:altzero}, impose on $s^{(1)} = M y^{(0)} + \mathrm{rc}^{(0)}$ the block constraints:
+\begin{enumerate}
+  \item Block~$0$ is constant ($\Delta s^{(1),[0]} = 0$);
+  \item Every block $b \in \{2, 4, 5, \dots, k-1\}$ is constant ($\Delta s^{(1),[b]} = 0$);
+  \item Block~$1$ and Block~$3$ are anti-symmetric in the variable $u$: $\Delta s^{(1),[1]} + \Delta s^{(1),[3]} = 0$.
+\end{enumerate}
+Then:
+\begin{enumerate}
+  \item[(a)] Because every block difference lies in $M_4^{\HL}(\operatorname{span}(e_0, e_2))$, the homogeneous linear system enforcing (1)--(3) has exact rank $2k - 3$ (not $2k - 2$!), leaving a $1$-dimensional affine line $u \mapsto s^{(1)}(u)$ parametrized by $u$ together with $2k - 5$ free constant-block parameters.
+  \item[(b)] On this line, $s^{(1),[1]}(u) = a^{[1]} + u v$ and $s^{(1),[3]}(u) = a^{[3]} - u v$ for a nonzero direction $v \in M_4^{\HL}(\operatorname{span}(e_0, e_2))$ with $v_0, v_1, v_2, v_3$ all nonzero, while all other blocks of $s^{(1)}$ are constant. In Round~$1$, every cubic leading term $[u^3]y_r^{(1)}$ ($r \in \{0,1,2,3\}$) satisfies
+  \[
+    [u^3]\bigl(y_{4+r}^{(1)} + y_{12+r}^{(1)}\bigr) = 0,
+  \]
+  because $y_{4+r}^{(1)} = s_{4+r}^{(1)}(L_{4+r}^{(1)})^2 + O(u^2)$ has leading coefficient $v_r v_{r-1}^2$ while $y_{12+r}^{(1)}$ has leading coefficient $(-v_r)(-v_{r-1})^2 = -v_r v_{r-1}^2$ (and $L_4^{(1)}, L_{12}^{(1)}$ depend on the constant $s_3^{(1)}, s_{11}^{(1)}$, so $y_4^{(1)}, y_{12}^{(1)}$ are already linear in $u$).
+  \item[(c)] By Lemma~\ref{lem:blockkron}(2), $\deg_u(s_r^{(2)}) \le 2$ for every $r \in \{0, 1, 2, 3\}$. Enforcing $[u^2]s_0^{(2)} = 0$ is affine-linear in the free constants, and $[u^1]s_0^{(2)} = 0$ is a single quadratic equation over $\F_p$, forcing
+  \[
+    \deg_u\bigl(s_0^{(2)}\bigr) = 0 \quad (\text{constant!}), \qquad \deg_u\bigl(s_1^{(2)}\bigr) = 1.
+  \]
+  Thus all three $x^{1/d}$ inversions in Rounds~$0$, $1$, and $2$ evaluate on constants, and the exact $R$-round $\CICO$-1 univariate tower-resultant degree for every $R \ge 4$ is
+  \begin{equation}\label{eq:thm7_deg}
+    D^{(7)}(R, d) \;=\; D_3(d) \cdot \bigl(d(2d+1)\bigr)^{R-3},
+  \end{equation}
+  where $D_3(d) = \max(9, 2d + 2)$ gives $D_3(3) = 9$, $D_3(5) = 12$, and $D_3(7) = 16$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Write $w_b = \Delta y^{(0),[b]} \in W_0 = \operatorname{span}(e_0, e_2)$ for $b \in \{1, \dots, k-1\}$ and $w_0 = (0, 0, \Delta y_2^{(0)}, 0)^\top$. Then $\Delta s^{(1),[b]} = M_4^{\HL}(w_b + \Sigma)$ where $\Sigma = \sum_{c=0}^{k-1} w_c$. Setting $w_b = -\Sigma$ for $b \in \{0, 2, 4, \dots, k-1\}$ and $w_1 + w_3 = -2\Sigma$ forces $\Delta s^{(1),[b]} = 0$ for all $b \notin \{1, 3\}$ and $\Delta s^{(1),[1]} + \Delta s^{(1),[3]} = 0$, leaving $w_1 - w_3 \in W_0$ completely free (dimension $2$ before intersecting with the single scalar constraint $x_0 = 0$, hence dimension $1$ in $u$).
+
+In Round~$1$, $s^{(1),[0]}$ is constant, so $y_0^{(1)}, y_1^{(1)}$ are constant and $\Delta y^{(1),[b]} = 0$ for all $b \notin \{1, 3\}$. For $r = 0$, $s_3^{(1)}$ and $s_{11}^{(1)}$ are constant, so $L_4^{(1)}$ and $L_{12}^{(1)}$ are constant and $y_4^{(1)}, y_{12}^{(1)}$ are affine-linear in $u$. For $r \in \{1, 2, 3\}$,
+\[
+  y_{4+r}^{(1)}(u) = (a_r^{[1]} + u v_r)\bigl((a_{r-1}^{[1]} + \gamma_{4+r} + u v_{r-1})^2 + \alpha_{4+r}(\cdots) + \beta_{4+r}\bigr),
+\]
+whose $u^3$-coefficient is $v_r v_{r-1}^2$. On Block~$3$, replacing $v$ by $-v$ flips the sign of $v_r v_{r-1}^2$ to $-v_r v_{r-1}^2$. Hence $\Delta y^{(1),[1]}(u) + \Delta y^{(1),[3]}(u)$ has degree at most $2$ in $u$, and by~\eqref{eq:Mext} every coordinate of $s^{(2),[0]}(u)$ has degree $\le 2$ in $u$.
+
+Inspecting $[u^2]s_r^{(2)}$ for $r \in \{0, 1, 2, 3\}$: the quadratic term of $y_{4+r}^{(1)} + y_{12+r}^{(1)}$ is affine-linear in the block-sum constants $a^{[1]} + a^{[3]}$ and $a^{[0]}, a^{[2]}$ (with $y_0^{(1)}, y_1^{(1)}$ fixed), while $[u^1]s_r^{(2)}$ is quadratic in those constants. On $t = 16$ ($k = 4$), we have $2k - 5 = 3$ free constant parameters; solving the linear equation $[u^2]s_0^{(2)} = 0$ and the quadratic equation $[u^1]s_0^{(2)} = 0$ (after fixing $1$ parameter generically) makes $s_0^{(2)}$ constant while $\deg_u(s_1^{(2)}) = 1$.
+
+In Round~$2$, $y_0^{(2)}$ is constant, $\deg_u(y_1^{(2)}) = d$, and Blocks~$1, 3$ have $\deg_u(s_{4+r}^{(2)}) = 3$ with anti-symmetric leading terms $[u^3](s_{4+r}^{(2)} + s_{12+r}^{(2)}) = 0$, whereas Blocks $b \notin \{1, 3\}$ have $\deg_u \le 2$. Hence $\deg_u(L_i^{(2)}) = d$ for all $i \ge 2$ and $\deg_u(y_i^{(2)}) = 2d + 2$ for $i \notin \mathrm{Blk}\,1 \cup \mathrm{Blk}\,3$ (while the $u^{2d+3}$ terms of Blocks~$1$ and~$3$ cancel in their sum!). When $d = 3$, the $u^9$ terms of $y^{(2),[1]}, y^{(2),[3]}$ cancel in the sum while $2d + 2 = 8$, leaving $\deg_u(s_0^{(3)}) = \deg_u(s_1^{(3)}) = 9$ (from $u^3 \cdot (u^3)^2$ vs cross terms at $d=3$ where $\deg(y_1^{(2)})=3$ ties $\deg(s_{4+r}^{(2)})=3$; for $d \ge 5$, $\deg(y_1^{(2)}) = d > 3$ dominates, giving $\deg_u(s_0^{(3)}) = \deg_u(s_1^{(3)}) = 2d + 2$: specifically $9, 12, 16$ for $d = 3, 5, 7$).
+
+From Round~$3$ onward, each round $r \ge 3$ introduces one radical extension $w_r^d = s_0^{(r)}$ of degree $d$. Tracking the weighted degree $\delta$ in the iterated radical tower $R_m = \F_p[u, w_3, \dots, w_{m+2}]/(w_j^d - s_0^{(j)})$ with $\delta(w_j) = \delta(s_0^{(j)})/d$: when $\delta(s_0^{(r)}) = \delta(s_1^{(r)}) = \delta_r$, we have $\delta(y_0^{(r)}) = \delta_r/d$, $\delta(y_1^{(r)}) = d\delta_r$, and $\delta(L_i^{(r)}) = d\delta_r$, so every Horst output $y_i^{(r)} = s_i^{(r)} G_i(L_i^{(r)})$ ($i \ge 2$) has weighted degree $\delta_r + 2d\delta_r = (2d+1)\delta_r$. Taking the field norm down $R - 3$ tower levels of degree $d$ multiplies the final weighted degree by $d^{R-3}$, giving exact univariate resultant degree $D^{(7)}(R, d) = D_3(d) \cdot (d(2d+1))^{R-3}$.
+\end{proof}
+
+\subsection{Wide-Width Degree Collapses: Theorems 8A, 8B (\texorpdfstring{$t \ge 20$}{t >= 20}) and 8C (\texorpdfstring{$t \ge 24$}{t >= 24})}
+
+For $t = 4k \ge 20$, the number of free constant parameters in Theorem~\ref{thm:thm7} jumps from $3$ to $2k - 5 \ge 5$, unlocking two remarkable algebraic collapses that eliminate the $d$-dependence of Round~$2$ completely and further drop the degree of $s_1^{(3)}$.
+
+\begin{theorem}[{Rank-$1$ Quadratic Collapse and Affine-Linear $[u^8]s_1^{(3)}$ Annihilation --- Thms~8A \& 8B}]\label{thm:thm8ab}
+Let $t = 4k \ge 20$ and let $d \ge 3$ be odd. Under the Round-$1$ anti-symmetric block-pair parameterization of Theorem~\ref{thm:thm7}:
+\begin{enumerate}
+  \item \textbf{Constant-$(s_0^{(2)}, s_1^{(2)})$ Collapse (Thm~8A):} Enforcing $[u^2]s_0^{(2)} = [u^2]s_1^{(2)} = 0$ is a rank-$2$ affine-linear system leaving $n_\tau = 2k - 7 \ge 3$ free parameters $(\tau_0, \dots, \tau_{n_\tau - 2}, \tau_{\mathrm{last}})$, where $\tau_0, \dots, \tau_{n_\tau - 2}$ are constant-block coordinates ($s_{16}^{(1)}, s_{17}^{(1)}, \dots$) and $\tau_{\mathrm{last}} = s_4^{(1)} + s_{12}^{(1)}$. Fixing $\tau_2, \dots, \tau_{\mathrm{last}}$, the remaining two vanishing conditions
+  \[
+    Q_0(\tau_0, \tau_1) := [u^1]s_0^{(2)} = 0, \qquad Q_1(\tau_0, \tau_1) := [u^1]s_1^{(2)} = 0
+  \]
+  are bivariate quadratics whose homogeneous degree-$2$ parts are proportional with exact ratio $4{:}5$ inherited from rows $0$ and $1$ of $M_4^{\HL}$:
+  \begin{equation}\label{eq:prop45}
+    5\, Q_1^{\mathrm{hom}}(\tau_0, \tau_1) \;=\; 4\, Q_0^{\mathrm{hom}}(\tau_0, \tau_1).
+  \end{equation}
+  Consequently, $5 Q_1 - 4 Q_0$ is strictly affine-linear, the Sylvester resultant $\Res_{\tau_1}(Q_0, Q_1)$ collapses from generic degree $4$ to exact degree $2$, and solving two quadratics forces $\deg_u(s_0^{(2)}) = \deg_u(s_1^{(2)}) = 0$. Both $y_0^{(2)}$ and $y_1^{(2)}$ are constant, giving $d$-independent degree $\deg_u(s_0^{(3)}) = \deg_u(s_1^{(3)}) = 8$ and $D^{(8A)}(R, d) = 8(d(2d+1))^{R-3}$.
+
+  \item \textbf{Free Affine-Linear $[u^8]s_1^{(3)}$ Annihilation (Thm~8B):} For every $r \in \{0, 1, 2, 3\}$, the coefficient $[u^8]s_r^{(3)}$ is completely independent of $\tau_0, \dots, \tau_{n_\tau - 2}$ and strictly affine-linear (with nonzero slope) in $\tau_{\mathrm{last}} = s_4^{(1)} + s_{12}^{(1)}$. Solving the single linear equation $[u^8]s_1^{(3)}(\tau_{\mathrm{last}}) = 0$ uniquely determines $\tau_{\mathrm{last}}$ while preserving~\eqref{eq:prop45}, forcing
+  \[
+    \deg_u(s_0^{(2)}) = \deg_u(s_1^{(2)}) = 0, \qquad \deg_u(s_0^{(3)}) = 8, \qquad \deg_u(s_1^{(3)}) = 7.
+  \]
+  By the asymmetric-base graded tower recurrence $D(m; \alpha, \beta, d) = d(2d\beta + \alpha)(d(2d+1))^{m-1}$ ($m = R - 3$), the exact $R$-round $\CICO$-1 resultant degree for every $R \ge 4$ is
+  \begin{equation}\label{eq:thm8b_deg}
+    D^{(8B)}(R, d) \;=\; (14d + 8) \cdot d \cdot \bigl(d(2d+1)\bigr)^{R-4}.
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+In Round~$1$, the free constant-block entries $\tau_0 = s_{16}^{(1)}, \tau_1 = s_{17}^{(1)}, \dots$ enter $[u^1]s^{(2),[0]}$ through the initial Round-$0$ linear relation $y^{(0)} = M^{-1}(s^{(1)} - \mathrm{rc}^{(0)})$, which shifts the Round-$1$ affine offsets $a^{[1]}, a^{[3]}$ linearly in $\tau_0, \tau_1$ inside the $2$-dimensional image $M_4^{\HL}(\operatorname{span}(e_0, e_2))$ while preserving the anti-symmetric direction $v$. Evaluating the contribution of $(a^{[1]}, a^{[3]})$ to $[u^1](y^{(1),[1]} + y^{(1),[3]})$ yields quadratic forms supported strictly on coordinates $r \in \{1, 2, 3\}$; applying $M_4^{\HL}$ from~\eqref{eq:M4HL} shows that the $r=0$ and $r=1$ rows of $M_4^{\HL}$ are $(5, 7, 1, 3)$ and $(4, 6, 1, 1)$. After eliminating $[u^2]s_0^{(2)} = [u^2]s_1^{(2)} = 0$, the remaining degree-$2$ homogeneous part in $(\tau_0, \tau_1)$ enters solely through a single rank-$1$ combination whose projection into coordinates $0$ and $1$ has exact ratio $M_{4,1,0}^{\HL} : M_{4,0,0}^{\HL} = 4 : 5$, proving~\eqref{eq:prop45}.
+
+For a general pair of bivariate quadratics $Q_m = c_m q(\tau_0, \tau_1) + \ell_m(\tau_0, \tau_1)$ ($c_m \ne 0$) with linear eliminant $L = c_0 \ell_1 - c_1 \ell_0 = \lambda \tau_0 + \mu \tau_1 + \nu$, eliminating $\tau_1 = -(\lambda \tau_0 + \nu)/\mu$ (when $\mu \ne 0$) substitutes a linear function into $Q_0$, giving exact closed-form resultant
+\[
+  \Res_{\tau_1}(Q_0, Q_1) = \frac{a_0}{c_0^2} \mu^2 Q_0\Bigl(\tau_0, -\frac{\lambda \tau_0 + \nu}{\mu}\Bigr)
+\]
+of exact degree $2$ whenever $L$ is non-constant and non-isotropic ($q(\mu, -\lambda) \ne 0$). On Griffin-$20$ and Griffin-$24$, this non-degeneracy holds generically (yielding a root over $\F_p$ with probability $\approx 1/2$ per random seed of the remaining free constants).
+
+Once $s_0^{(2)}$ and $s_1^{(2)}$ are constant, $y_0^{(2)}$ and $y_1^{(2)}$ are constant. In Round~$2$, $s^{(2),[1]}(u)$ and $s^{(2),[3]}(u)$ have degree $3$ with opposite leading terms $\pm w u^3$, while every other block has degree $\le 2$. Hence $\deg_u(y_{4+r}^{(2)}) = \deg_u(y_{12+r}^{(2)}) = 9$ for $r \in \{1, 2, 3\}$ with exact cancellation $[u^9](y_{4+r}^{(2)} + y_{12+r}^{(2)}) = 0$, so $\deg_u(s_r^{(3)}) \le 8$ for $r \in \{0, 1, 2, 3\}$. Moreover, $[u^8](y_{4+r}^{(2)} + y_{12+r}^{(2)})$ depends solely on the degree-$3$ and degree-$2$ coefficients of $s^{(2),[1]}, s^{(2),[3]}$. Because the degree-$2$ coefficients of $s^{(2),[1]} + s^{(2),[3]}$ depend strictly and affine-linearly on $\tau_{\mathrm{last}} = s_4^{(1)} + s_{12}^{(1)}$ and are independent of $\tau_0, \dots, \tau_{n_\tau - 2}$ (which only shift constant terms of $s^{(2)}$ after $[u^2]s_0^{(2)} = [u^2]s_1^{(2)} = 0$), solving the single linear equation $[u^8]s_1^{(3)}(\tau_{\mathrm{last}}) = 0$ fixes $\tau_{\mathrm{last}}$ first and yields $\deg_u(s_0^{(3)}) = 8$, $\deg_u(s_1^{(3)}) = 7$.
+
+Finally, in Round~$3$, $w_3^d = s_0^{(3)}$ has weighted degree $\delta(w_3) = 8/d$, while $y_1^{(3)} = (s_1^{(3)})^d$ has weighted degree $7d$, so $\delta(L_i^{(3)}) = 7d$ for all $i \ge 2$. Although Blocks~$1$ and~$3$ have $\deg_u(s_{4+r}^{(3)}) = 9$, their opposite $[u^9]$ leading terms cancel identically in $y_{4+r}^{(3)} + y_{12+r}^{(3)}$, leaving $\deg_u(s_0^{(4)}) = \deg_u(s_1^{(4)}) = 14d + 8$. Taking the norm down $R - 3$ tower levels from Round~$4$ (where $\delta_4 = 14d + 8$ and each subsequent round multiplies $\delta$ by $2d + 1$) gives
+\[
+  D^{(8B)}(R, d) = d^{R-3} \cdot (14d + 8) (2d+1)^{R-4} = (14d + 8) d (d(2d+1))^{R-4}. \qedhere
+\]
+\end{proof}
+
+When $t = 4k \ge 24$, we have $n_{\mathrm{rem}} = 2k - 8 \ge 4$ remaining constant-block parameters $(\tau_0, \dots, \tau_{2k-9})$ even \emph{after} fixing $\tau_{\mathrm{last}}$. This enables one further exact $d$-independent collapse:
+
+\begin{theorem}[{Extra-$\tau$ Quadratic Annihilation of $[u^7]s_1^{(3)}$ on Griffin-$4k$, $k \ge 6$ --- Thm~8C}]\label{thm:thm8c}
+Let $t = 4k \ge 24$ and let $d \ge 3$ be odd. Under Theorem~\ref{thm:thm8ab} (with $\tau_{\mathrm{last}}$ fixed by $[u^8]s_1^{(3)} = 0$), let $(\tau_0, \tau_1, \tau_2)$ be three free constant-block parameters (fixing any remaining $\tau_j$ generically). Then:
+\begin{enumerate}
+  \item Because $[u^7]y_j^{(2)}$ ($j \in \mathrm{Blk}\,1 \cup \mathrm{Blk}\,3$) depends solely on the degree-$3, 2, 1$ coefficients of $s^{(2)}(u)$—and is completely independent of the constant terms $[u^0]L_j^{(2)} = (j-1)(s_0^{(2)})^{1/d} + (s_1^{(2)})^d + [u^0]s_{j-1}^{(2)}$—both $R_0 := [u^7]s_0^{(3)}$ and $R_1 := [u^7]s_1^{(3)}$ are exact $d$-independent multivariate quadratic polynomials in $(\tau_0, \tau_1, \tau_2)$.
+  \item The four homogeneous quadratic parts of $(Q_0, Q_1, R_0, R_1)$ span an exact $2$-dimensional subspace, with $5Q_1 - 4Q_0$ purely affine-linear. Eliminating one variable linearly via $5Q_1 - 4Q_0 = 0$ reduces the system $Q_0 = Q_1 = R_1 = 0$ to a degree-$4$ bivariate quadratic Sylvester resultant solvable in $< 0.1\text{ s}$ over any prime field, forcing
+  \[
+    \deg_u(s_0^{(2)}) = \deg_u(s_1^{(2)}) = 0, \qquad \deg_u(s_0^{(3)}) = 8, \qquad \deg_u(s_1^{(3)}) = 6.
+  \]
+  \item The exact $R$-round $\CICO$-1 univariate resultant degree for every $R \ge 4$ drops to
+  \begin{equation}\label{eq:thm8c_deg}
+    D^{(8C)}(R, d) \;=\; (12d + 8) \cdot d \cdot \bigl(d(2d+1)\bigr)^{R-4} \;=\; \frac{12d + 8}{14d + 8} \, D^{(8B)}(R, d).
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Write $s_j^{(2)}(u) = c_{j,3} u^3 + c_{j,2} u^2 + c_{j,1} u + c_{j,0}$ for $j \in \mathrm{Blk}\,1 \cup \mathrm{Blk}\,3$. In $y_j^{(2)} = s_j^{(2)} ((L_j^{(2)})^2 + \alpha_j L_j^{(2)} + \beta_j)$ where $L_j^{(2)} = s_{j-1}^{(2)} + \gamma_j$, the constant shift $\gamma_j = (j-1)y_0^{(2)} + y_1^{(2)}$ multiplies at most $u^6$ (via $c_{j,3} u^3 \cdot 2 c_{j-1,3} u^3 \gamma_j$)! Consequently, $[u^7]y_j^{(2)}$ receives contributions exclusively from terms of the form $c_{j,3} c_{j-1,2}^2$, $2 c_{j,3} c_{j-1,3} c_{j-1,1}$, $2 c_{j,2} c_{j-1,3} c_{j-1,2}$, and $c_{j,1} c_{j-1,3}^2$. Here $c_{j,3}$ is constant in $\tau$, $c_{j,2}$ is affine-linear in $\tau$ (actually constant in $\tau_0, \tau_1, \tau_2$ after fixing $\tau_{\mathrm{last}}$!), and $c_{j,1}$ is quadratic in $\tau$ (matching $Q_0, Q_1$). Hence $R_0, R_1$ are exact $d$-independent quadratics in $(\tau_0, \tau_1, \tau_2)$ whose homogeneous quadratic parts lie in the $2$-dimensional span of $Q_0^{\mathrm{hom}}$ and the quadratic terms of $c_{j,1}$. Eliminating $\tau_2$ via the affine-linear relation $5Q_1 - 4Q_0 = 0$ leaves two bivariate quadratics $\widetilde{Q}_0(\tau_0, \tau_1) = 0$ and $\widetilde{R}_1(\tau_0, \tau_1) = 0$ whose Sylvester resultant has degree $\le 4$. At any root, $\deg_u(s_0^{(3)}) = 8$ and $\deg_u(s_1^{(3)}) = 6$, so the asymmetric-base formula $D(R-3; 8, 6, d)$ gives $(12d + 8) d (d(2d+1))^{R-4}$.
+\end{proof}
+
+\begin{remark}[Two-Pair Griffin-32]
+On width $t = 32$ ($k = 8$), placing two anti-symmetric pairs on $(\mathrm{Blk}\,1, \mathrm{Blk}\,3)$ and $(\mathrm{Blk}\,5, \mathrm{Blk}\,7)$ yields full affine-linear rank~$2$ on $([u^8]s_0^{(3)}, [u^8]s_1^{(3)})$ and reaches $\deg_u(s_0^{(3)}, s_1^{(3)}) = (7, 6)$ via the same $5Q_1 - 4Q_0$ linear elimination. However, because $\deg_u(s_j^{(3)}) = 8$ persists on lanes $j \ge 2$, the Round-$4$ degree remains $(12d + 8)d$, matching Theorem~\ref{thm:thm8c} exactly (verified at $132$ for $d = 3$).
+\end{remark}
+
+\subsection{Exact Saturation and Structural Obstructions}
+
+A natural question is whether further constant-block parameters can push the $1$-pair trail past $(8, 6)$, whether a $2$-round \emph{pure-linear} bypass exists on wide widths, or whether final-round backward-peel can eliminate the last round for $\CICO$-1. We answer all three negatively with sharp algebraic obstructions.
+
+\begin{theorem}[Exact Saturation and Structural Obstructions --- Thm~8D]\label{thm:thm8d}
+For Griffin-$4k$ with linear layer $M = (I_k + J_k) \otimes M_4^{\HL}$ and odd $d \ge 3$:
+\begin{enumerate}
+  \item \textbf{Quadratic-Precomputation Saturation:} For all $k \in \{5, 6, 7, 8\}$, $[u^8]s_0^{(3)}$ and $[u^8]s_1^{(3)}$ have coordinate degree vector $(0, \dots, 0, 1)$ in $(\tau_0, \dots, \tau_{2k-8}, \tau_{\mathrm{last}})$, so a $1$-pair trail can annihilate at most one of $[u^8]s_0^{(3)}, [u^8]s_1^{(3)}$. Moreover, $[u^6]s_1^{(3)}$ is the exact threshold where $[u^0]L_j^{(2)} = (j-1)(s_0^{(2)})^{1/d} + (s_1^{(2)})^d + [u^0]s_{j-1}^{(2)}$ enters; since $s_0^{(2)}[0]$ and $s_1^{(2)}[0]$ are cubic in $\tau$ (verified exact degree vector $(3, \dots, 3)$ on Griffin-24/28), $[u^6]s_1^{(3)}$ is algebraic of degree $d$ in $\tau$ unless $(s_0^{(2)}, s_1^{(2)})$ are additionally constrained by two cubic equations. Thus Theorem~\ref{thm:thm8c} ($\deg = (8, 6)$) is the exact $d$-independent quadratic-precomputation ceiling for $1$-pair trails.
+
+  \item \textbf{$2$-Round Pure-Linear Bypass Obstruction and Exact $V_-$ Diophantine Identity:} For $M_4^{\HL}$ and every pair of $2$-element non-adjacent subsets $E, Z \subset \{0,1,2,3\}$, the coordinate projection $P_{E, Z}$ along $M_4^{\HL}(\operatorname{span}\{e_i : i \in E\})$ onto $\operatorname{span}\{e_j : j \notin Z\}$ is well-defined over $\Q$. On the $M_4^{\HL}$ anti-symmetric $2$-plane
+  \[
+    V_- = \operatorname{span}\bigl\{(1, 0, -1, 0)^\top,\, (0, 1, 0, -1)^\top\bigr\},
+  \]
+  the restrictions of the two non-adjacent alternating-zero projections are
+  \[
+    P_{02}\big|_{V_-} = \begin{pmatrix} 0 & 4/3 \\ 0 & 1 \end{pmatrix}, \qquad
+    P_{13}\big|_{V_-} = \begin{pmatrix} 1 & 0 \\ 5/4 & 0 \end{pmatrix},
+  \]
+  yielding the exact Diophantine determinant identity
+  \begin{equation}\label{eq:vminus}
+    \det\!\Bigl((I_4 + a P_{02} + b P_{13})\big|_{V_-}\Bigr) = 1 + a + b - \frac{2}{3} a b = 0
+    \;\Longleftrightarrow\; (2a - 3)(2b - 3) = 15.
+  \end{equation}
+  Over $\N$,~\eqref{eq:vminus} has exactly four solutions: $(a, b) \in \{(4,3), (3,4), (2,9), (9,2)\}$ (corresponding to $k = a + b + 1 \in \{8, 12\}$, i.e., Griffin-32 and Griffin-48). However, imposing Block~$0$'s constant-$(s_0^{(1)}, s_1^{(1)})$ condition eliminates every candidate: exhaustive verification over all $89{,}760$ $(\text{Block-}0 \times \text{multiset})$ configurations ($3{,}960 + 10{,}296 + 24{,}024 + 51{,}480$) proves zero $2$-round pure-linear bypass solutions for all $k \in \{5, 6, 7, 8\}$.
+
+  \item \textbf{Final-Round Backward-Peel Obstruction for $\CICO$-1:} On every width $t = 4k \in \{16, 20, 24, 28, 32\}$, row~$0$ of $M$ and row~$0$ of $M^{-1}$ both have $t/t$ nonzero entries. By the row-space coordinate-fixing criterion, $y_0$ is constant on a nonempty fiber of $C y = b$ if and only if $e_0^\top \in \row(C)$. Since $e_0^\top \notin \row(M_{[:c_{\mathrm{out}}]})$ for all $c_{\mathrm{out}} < t$, neither $\CICO$-1 ($z_0 = 0$) nor $\CICO$-2 ($z_0 = z_1 = 0$) can fix $y_0^{(R-1)}$ through $M^{-1}$; imposing $y_0^{(R-1)} = \lambda$ on a $2$-variable slice explodes the resultant degree to $\Theta(D_{R-1}^2) \gg d(2d+1) D_{R-1}$.
+\end{enumerate}
+\end{theorem}
+
+\section{Tower Arithmetic, Division-Free Lucas Resultants, and Solvers}\label{sec:alg}
+
+Evaluating the univariate resultant $P(u) \in \F_p[u]$ of degree $D = D^{(8B)}(R, d)$ at $N > D$ evaluation points $u \in \F_p$, interpolating $P(u)$ via NTT, and finding its $\F_p$-roots uses strictly $O(D)$ words of memory—never forming a Gr\"obner basis or multivariate Macaulay matrix. To push this streaming architecture to $\deg = 29.17\text{M}$ (KoalaBear $8/10$) and $\deg = 8.18\text{M}$ ($64$-bit Goldilocks $6/9$), we introduce four exact algebraic and algorithmic tools.
+
+\subsection{Universal Division-Free Odd-\texorpdfstring{$d$}{d} Lucas Resultant}
+
+At the final round $R - 1$, the output constraint $s_0^{(R)} = 0$ is a quadratic polynomial $A_2 w^2 + A_1 w + A_0 = 0$ in the final radical $w = y_0^{(R-1)}$ satisfying $w^d = S := s_0^{(R-1)}$, with coefficients $A_2, A_1, A_0, S$ in the $(R-4)$-level tower ring $R_{\mathrm{tow}}$ of dimension $d^{R-4}$ (e.g., $\dim = 49$ for $6$-round Goldilocks, $\dim = 81$ for $8$-round KoalaBear). Computing $\Res_w(A_2 w^2 + A_1 w + A_0, w^d - S)$ via standard Euclidean PRS or monic division requires an inversion $A_2^{-1}$ inside $R_{\mathrm{tow}}$—which is both slow and can fail at zero divisors. The following identity eliminates \emph{every} division in $R_{\mathrm{tow}}$.
+
+\begin{proposition}[Universal Division-Free Odd-$d$ Lucas Resultant]\label{prop:lucas}
+Let $R$ be any commutative ring, let $d = 2m + 1 \ge 3$ be odd, and define the division-free homogeneous Lucas sequence $(L_k)_{k \ge 0}$ in $R$ by
+\begin{equation}\label{eq:lucas_rec}
+  L_0 = 2, \qquad L_1 = -A_1, \qquad L_{k+2} = -A_1 L_{k+1} - A_2 A_0 L_k.
+\end{equation}
+Define the division-free polynomial
+\begin{equation}\label{eq:lucas_res}
+  \mathcal{R}_d(A_2, A_1, A_0, S) \;:=\; A_2^d S^2 - L_d S + A_0^d \;\in\; R.
+\end{equation}
+Then for every $w \in R$ satisfying $A_2 w^2 + A_1 w + A_0 = 0$ and $w^d = S$, we have the universal identity
+\[
+  A_2^d \cdot \mathcal{R}_d(A_2, A_1, A_0, S) = 0,
+\]
+and over any integral domain (or whenever $A_2$ is a non-zero-divisor) the identity $\mathcal{R}_d(A_2, A_1, A_0, S) = \Res_w(A_2 w^2 + A_1 w + A_0, w^d - S)$ holds with zero inversions. Explicitly, for $d = 3$ and $d = 7$:
+\begin{align*}
+  L_3 &= -A_1^3 + 3 A_2 A_1 A_0, \\
+  L_7 &= -A_1^7 + 7 A_2 A_0 A_1^5 - 14 A_2^2 A_0^2 A_1^3 + 7 A_2^3 A_0^3 A_1.
+\end{align*}
+\end{proposition}
+
+\begin{proof}
+Work in the universal ring $\Z[A_2, A_1, A_0, S]$ (or in any splitting ring with roots $\alpha, \beta$ of $A_2 w^2 + A_1 w + A_0 = A_2(w-\alpha)(w-\beta)$). Setting $r_1 = A_2 \alpha$, $r_2 = A_2 \beta$, we have $r_1 + r_2 = -A_1$ and $r_1 r_2 = A_2 A_0$, so by Newton's identities $L_k = r_1^k + r_2^k$ satisfies~\eqref{eq:lucas_rec}. For odd $d$,
+\begin{align*}
+  \Res_w(A_2 w^2 + A_1 w + A_0, w^d - S)
+  &= A_2^d (\alpha^d - S)(\beta^d - S) \\
+  &= A_2^d S^2 - (r_1^d + r_2^d) S + (r_1 r_2)^d / A_2^d \cdot A_2^d \\
+  &= A_2^d S^2 - L_d S + A_0^d.
+\end{align*}
+Equivalently, a direct induction in any commutative ring $R$ (formalized verbatim in the module \texttt{MonicLucasResultant.lean}) defines the companion element $t := -A_1 - A_2 w$; then $A_2 w + t = -A_1$ and $(A_2 w) \cdot t = A_2 A_0$, so by induction $L_k = (A_2 w)^k + t^k$ for every $k \ge 0$ in \emph{any} commutative ring $R$. Substituting $k = d$ and $w^d = S$ yields
+\[
+  A_2^d \cdot (A_2^d S^2 - L_d S + A_0^d)
+  = \bigl((A_2 w)^d\bigr)^2 - \bigl((A_2 w)^d + t^d\bigr)(A_2 w)^d + (A_2 w)^d t^d = 0. \qedhere
+\]
+\end{proof}
+
+Notice how astonishingly clean the companion-element proof $t = -A_1 - A_2 w$ is: it requires no splitting field, no characteristic assumptions, and no divisions! For $d = 7$ inside the $49$-element Goldilocks tower $\mathrm{Bu}_7$, computing $\mathcal{R}_7$ requires just $12$ ring multiplications and $0$ inversions, followed by a $7 \times 7$ skew-circulant norm $\Norm_{\mathrm{Bu}_7/\mathrm{Au}_7}$ and PRS norm $\Norm_{\mathrm{Au}_7/\F_p}$.
+
+\subsection{Cyclic Wrap-Around Euclidean Half-GCD}
+
+For root-finding over $64$-bit Goldilocks at degree $D = 8{,}180{,}550$, computing $\gcd(f, x^p - x \bmod f)$ via Half-GCD repeatedly applies $2 \times 2$ polynomial transfer matrices $M_k = \bigl(\begin{smallmatrix} m_{00} & m_{01} \\ m_{10} & m_{11} \end{smallmatrix}\bigr)$ to $(a, b)$. Naively, $\deg(m_{ij}) + \deg(a)$ can reach $\frac{3}{2}\deg(a) > 2^{23}$, forcing an NTT of length $2^{24}$ ($128\text{ MB}$ per buffer). The following lemma halves the top-level NTT size to $N = 2^{23}$.
+
+\begin{proposition}[Cyclic Wrap-Around Euclidean Half-GCD]\label{prop:cyclic}
+Let $a, b \in \F[x]$ with $\deg(a) > \deg(b) \ge 0$, and let $(r_k, r_{k+1}) = M_k (a, b)^\top$ be any intermediate Euclidean remainder pair with transfer matrix $M_k$. Then:
+\begin{enumerate}
+  \item Every entry of $M_k$ satisfies $\max_{i,j} \deg(m_{ij}) = \deg(a) - \deg(r_k)$ (sharp, including the final division).
+  \item For every $N > \deg(a)$, the quotient projection $\pi : \F[x] \to \F[x]/(x^N - 1)$ recovers $(r_k, r_{k+1})$ \emph{exactly} from cyclic convolutions of length $N$:
+  \[
+    \pi(M_k)\begin{pmatrix} \pi(a) \\ \pi(b) \end{pmatrix} = \begin{pmatrix} \pi(r_k) \\ \pi(r_{k+1}) \end{pmatrix},
+  \]
+  even when $\deg(m_{ij}) + \deg(a) \ge N$, because all wrapped high-degree terms of $m_{i0} a + m_{i1} b$ cancel identically modulo $x^N - 1$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part (1) follows by induction on the Euclidean step $v_{i+1} = v_{i-1} - q_i v_i$ using $\deg(q_i) = \deg(r_{i-1}) - \deg(r_i)$. Part (2) is immediate from the ring homomorphism property of $\pi$ together with $\deg(r_k), \deg(r_{k+1}) \le \deg(a) < N$, so $\pi(r_k)$ and $\pi(r_{k+1})$ are represented verbatim by their unique representatives of degree $< N$.
+\end{proof}
+
+\subsection{2-Coset CRT Interpolation, 127-Coset Root-Finding, and 16-Point Goldilocks \texorpdfstring{$\mathrm{Au}_7$}{Au7} NTT}
+
+For KoalaBear ($p_{\mathrm{KB}} = 2^{31} - 2^{24} + 1$), the maximal power-of-$2$ subgroup $H \subset \F_p^\times$ has order $N = 2^{24} = 16{,}777{,}216$, whereas $8/10$-round Griffin-20 has exact degree $D = 29{,}172{,}150 \in (2^{24}, 2 \cdot 2^{24})$. Because $p_{\mathrm{KB}} - 1 = 127 \cdot 2^{24}$ with primitive root $g = 3$, we exploit the full multiplicative coset decomposition of $\F_p^\times$:
+
+\begin{proposition}[Complete-Field Multi-Coset Partition and Forward-NTT Folding]\label{prop:coset}
+Let $p - 1 = q N$ with $N = 2^e$, let $g$ be a primitive root modulo $p$, and let $H = \langle \omega \rangle$ where $\omega = g^q$. Then:
+\begin{enumerate}
+  \item $\F_p = \{0\} \sqcup \bigsqcup_{c=0}^{q-1} g^c H$ is an exact disjoint partition of $\F_p$.
+  \item Any polynomial $P(u) = \sum_{\ell=0}^{r-1} u^{\ell N} L_\ell(u)$ with $\deg(L_\ell) < N$ ($r \le q$) is uniquely reconstructed from its $r$ inverse NTTs on cosets $g^c H$ ($0 \le c < r$) via an $r \times r$ Vandermonde inverse. For $r = 2$ and shift $\zeta = g$ ($\zeta^N \ne 1$),
+  \[
+    L_1 = \frac{P_0 - P_1}{1 - \zeta^N}, \qquad L_0 = P_0 - L_1,
+  \]
+  where $P_0(u) = P(u) \bmod (u^N - 1)$ and $P_1(u) = P(u) \bmod (u^N - \zeta^N)$.
+  \item Evaluating $P(u)$ on every element of coset $g^c H$ reduces to a single length-$N$ forward NTT:
+  \begin{equation}\label{eq:coset_fold}
+    P(g^c \omega^j) \;=\; \sum_{k=0}^{N-1} \Biggl(\sum_{\ell=0}^{r-1} g^{c \ell N} L_{\ell, k}\Biggr) g^{ck} \omega^{jk} \qquad (0 \le j < N).
+  \end{equation}
+\end{enumerate}
+\end{proposition}
+
+For $8/10$-round KoalaBear Griffin-20 ($q = 127, r = 2, N = 2^{24}$), Proposition~\ref{prop:coset} eliminates Cantor-Zassenhaus entirely! Evaluating $P(u)$ across all $127$ cosets scans the \emph{entire} field $\F_{p_{\mathrm{KB}}}$ using length-$2^{24}$ forward NTTs in $< 260\text{ MB}$ RAM—finding a root on Coset~$3$ in just $0.78\text{ s}$!
+
+For $6/9$-round $64$-bit Goldilocks Griffin-20 ($d = 7$, $\deg = 8{,}180{,}550 < 2^{23}$), the $49$-element tower $\mathrm{Bu}_7 = \mathrm{Au}_7[w_4]/(w_4^7 - s_4)$ is accelerated by $10.4\times$--$14.4\times$ ($57.0\ \mu\text{s} \to 5.5\ \mu\text{s}$ per multiplication, $3.97\ \mu\text{s}$ per squaring) via:
+\begin{enumerate}
+  \item Zero-division Goldilocks shift-reduction ($2^{64} \equiv 2^{32} - 1$, $2^{128} \equiv -2^{32} \pmod{p_{\mathrm{GL}}}$) and lazy \texttt{u128}-accumulated $\mathrm{Au}_7$ multiplication ($13$ reductions per product);
+  \item Exact $16$-point Radix-$2$ NTT over $\mathrm{Au}_7$ using $\omega_{16} = 2^{12}$ (since $(2^{12})^8 = 2^{96} \equiv -1 \pmod{p_{\mathrm{GL}}}$, every twiddle multiplication is a pure bit-shift!), together with NTT-domain Round-$5$ accumulation across all $18$ Horst lanes so only one inverse $16$-point NTT is performed per output;
+  \item A $63$-squaring, $5$-multiplication addition chain for the Frobenius power $x^{2^{64}-2^{32}+1} \bmod f$ paired with Proposition~\ref{prop:cyclic}.
+\end{enumerate}
+
+\section{Experimental Records and Full-Round Complexity}\label{sec:exp}
+
+All experiments were executed on a single commodity Linux workstation using zero-dependency Rust solvers (\texttt{griffin\_r6\_record.rs}, \texttt{griffin\_r8\_record.rs}, \texttt{griffin\_r9\_goldilocks6.rs}) on unmodified Griffin parameters ($M = (I_k + J_k) \otimes M_4^{\HL}$ and deterministic SHAKE256 round constants). Every single witness was independently re-verified by our AST-audited zero-float pure-Python verifier (\texttt{verify\_all\_witnesses.py}).
+
+\subsection{Complete Table of 17 Verified Explicit Griffin \texorpdfstring{$\CICO$-1}{CICO-1} Witnesses}
+
+Table~\ref{tab:griffin_witnesses} summarizes all $17$ verified $\CICO$-1 witnesses across widths $t \in \{8, 12, 16, 20, 24\}$ and rounds $R \in \{3, \dots, 8\}$.
+
+\begin{table}[ht]
+\centering
+\caption{All $17$ zero-float verified explicit $\CICO$-1 witnesses on unmodified Griffin ($M_4^{\HL}$ + SHAKE256 RC). Witness IDs match \texttt{verify\_all\_witnesses.py}.}
+\label{tab:griffin_witnesses}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rllcccrll@{}}
+\toprule
+\# & Field & $d$ & $t$ & $R/R_{\mathrm{full}}$ & Exact $\deg D$ & Wall Time & Peak RSS & Method \\
+\midrule
+35 & KoalaBear-31 & 3 & 8 & 3/12 & 147 & $0.23\text{ s}$ & $<20\text{ MB}$ & Thm~\ref{thm:thm6} \\
+36 & KoalaBear-31 & 3 & 12 & 3/11 & 63 & $0.05\text{ s}$ & $<20\text{ MB}$ & Thm~\ref{thm:thm6} \\
+37 & Goldilocks-64 & 7 & 12 & 3/9 & 315 & $20.5\text{ s}$ & $<20\text{ MB}$ & Thm~\ref{thm:thm6} \\
+38 & KoalaBear-31 & 3 & 16 & 4/10 & 189 & $1.72\text{ s}$ & $<20\text{ MB}$ & Thm~\ref{thm:thm7} \\
+39 & Goldilocks-64 & 7 & 16 & 4/9 & 1,680 & $7.94\text{ s}$ & $<20\text{ MB}$ & Thm~\ref{thm:thm7} \\
+40 & KoalaBear-31 & 3 & 16 & 5/10 & 3,969 & $0.26\text{ s}$ & $<20\text{ MB}$ & Thm~\ref{thm:thm7} \\
+41 & KoalaBear-31 & 3 & 16 & 6/10 & 83,349 & $32.0\text{ s}$ & $18.8\text{ MB}$ & Thm~\ref{thm:thm7} \\
+42 & Goldilocks-64 & 7 & 20 & 5/9 & 88,200 & $51.1\text{ s}$ & $28.4\text{ MB}$ & Thm~\ref{thm:thm8ab} (8A) \\
+43 & Goldilocks-64 & 7 & 16 & 5/9 & 176,400 & $105.8\text{ s}$ & $54.9\text{ MB}$ & Thm~\ref{thm:thm7} \\
+44 & KoalaBear-31 & 3 & 20 & 7/10 & 1,555,848 & $111.1\text{ s}$ & $190.3\text{ MB}$ & Thm~\ref{thm:thm8ab} (8A) \\
+45 & KoalaBear-31 & 3 & 16 & 7/10 & 1,750,329 & $101.6\text{ s}$ & $212.4\text{ MB}$ & Thm~\ref{thm:thm7} \\
+46 & Goldilocks-64 & 7 & 20 & 5/9 & 77,910 & $71.8\text{ s}$ & $<30\text{ MB}$ & Thm~\ref{thm:thm8ab} (8B) \\
+47 & Goldilocks-64 & 7 & 24 & 5/9 & 77,910 & $59.0\text{ s}$ & $<30\text{ MB}$ & Thm~\ref{thm:thm8ab} (8B) \\
+48 & KoalaBear-31 & 3 & 20 & 7/10 & 1,389,150 & $42.2\text{ s}$ & $<260\text{ MB}$ & Thm~\ref{thm:thm8ab} (8B) \\
+\midrule
+\textbf{49} & \textbf{KoalaBear-31} & \textbf{3} & \textbf{20} & \textbf{8/10} & \textbf{29,172,150} & $\mathbf{1{,}770\text{ s}}$ & $\mathbf{<260\text{ MB}}$ & \textbf{Thm~8B + 127-Coset} \\
+\textbf{50} & \textbf{Goldilocks-64} & \textbf{7} & \textbf{20} & \textbf{6/9} & \textbf{8,180,550} & $\mathbf{625\text{ s}}$ & $\mathbf{<750\text{ MB}}$ & \textbf{Thm~8B + NTT16+Luc} \\
+\textbf{51} & \textbf{Goldilocks-64} & \textbf{7} & \textbf{24} & \textbf{5/9} & \textbf{67,620} & $\mathbf{48.7\text{ s}}$ & $\mathbf{<30\text{ MB}}$ & \textbf{Thm~8C ($\deg 8,6$)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explicit Coordinates of the Three Headline Witnesses}
+
+For immediate independent verification, the exact input vectors $x \in \F_p^t$ (each satisfying $x_0 = 0$ and $\mathrm{Griffin}(x)_0 = 0$) for Witnesses~\#49, \#50, and \#51 are:
+
+{\raggedright\footnotesize
+\begin{itemize}
+  \item \textbf{Witness~\#49 ($8/10$-Round KoalaBear Griffin-20, $p = 2^{31}-2^{24}+1$, $d = 3$):}\\
+  \texttt{[0, 1692663486, 2038169559, 489816146, 1224193715, 1068459412, 1588269325, 334633623, 251857072, 983447917, 1473603284, 587302340, 1943766559, 470066552, 1654350236, 980618496, 869412491, 865907626, 690083924, 1736548203]}.
+  \item \textbf{Witness~\#50 ($6/9$-Round $64$-Bit Goldilocks Griffin-20, $p = 2^{64}-2^{32}+1$, $d = 7$):}\\
+  \texttt{[0, 9544845677420826514, 4908424410869006141, 13583653515931775808, 15412669642124258951, 7542392473571875507, 10551272207676525627, 7586718911680878160, 8285537952563466913, 9656060946554260632, 9407228186897433574, 6110534783394243294, 6933715841289296599, 17242190957719880963, 12099743722346834479, 202015764876970301, 15545461022627413690, 4646632264231563513, 13583114821809245221, 2951527962162827253]}.
+  \item \textbf{Witness~\#51 ($5/9$-Round $64$-Bit Goldilocks Griffin-24, Theorem~\ref{thm:thm8c}):}\\
+  \texttt{[0, 17077514409126549288, 6156367387496073381, 11496246742896110519, 9332065569275443824, 6267882106847922659, 8858991866844066653, 13015215557067076192, 13363753473783717820, 6742760091064083972, 301076414752553524, 2597111485828525459, 9354948830061661560, 5688923852365650422, 9504231786535034676, 15752192121124870647, 4642143065299753028, 7142847194991369016, 1364351446517738757, 15573011395020904809, 4311068167303354421, 11767696176574905735, 16470575942837351760, 10935480740014834562]}.
+\end{itemize}
+}
+
+\subsection{Full-Round Streaming Complexity and Literature Comparison}
+
+Table~\ref{tab:griffin_full} reports exact univariate tower-resultant degrees and conservative streaming operation counts $D \cdot (20 \cdot (d^{R-4})^{1.585} + \log_2^2 D)$ (at $O(D)$ words of memory) for full-round Griffin instances targeting $128$-bit security.
+
+\begin{table}[ht]
+\centering
+\caption{Full-round Griffin streaming tower-NTT $\CICO$-1 complexity (exact univariate degrees, tower dimension $d^{R-4}$, conservative field operations vs.\ $2^{128}$ security claim).}
+\label{tab:griffin_full}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccrccc@{}}
+\toprule
+Instance & $d$ & $R$ & Theorem & Exact $\deg D$ & $\log_2 D$ & $\dim R_{\mathrm{tow}}$ & $\log_2(\text{Ops})$ \\
+\midrule
+Griffin-12 & 3 & 11 & Thm~\ref{thm:thm6} & 2,382,840,139,743 & 41.12 & 2,187 & 63.02 \\
+Griffin-16 & 3 & 10 & Thm~\ref{thm:thm7} & 16,209,796,869 & 33.92 & 729 & 53.31 \\
+Griffin-20 & 3 & 10 & Thm~\ref{thm:thm8ab} & 12,864,918,150 & 33.58 & 729 & 52.98 \\
+Griffin-24 & 3 & 10 & Thm~\ref{thm:thm8c} & 11,321,127,972 & 33.40 & 729 & \textbf{52.80} \\
+\midrule
+Griffin-16 & 5 & 9 & Thm~\ref{thm:thm7} & 332,167,687,500 & 38.27 & 3,125 & 61.00 \\
+Griffin-20 & 5 & 9 & Thm~\ref{thm:thm8ab} & 196,280,906,250 & 37.51 & 3,125 & 60.24 \\
+Griffin-24 & 5 & 9 & Thm~\ref{thm:thm8c} & 171,116,687,500 & 37.32 & 3,125 & \textbf{60.04} \\
+\midrule
+Griffin-16 & 7 & 9 & Thm~\ref{thm:thm7} & 21,441,530,250,000 & 44.29 & 16,807 & 70.86 \\
+Griffin-20 & 7 & 9 & Thm~\ref{thm:thm8ab} & 9,470,009,193,750 & 43.11 & 16,807 & 69.68 \\
+Griffin-24 & 7 & 9 & Thm~\ref{thm:thm8c} & 8,219,253,262,500 & 42.90 & 16,807 & \textbf{69.47} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Positioning vs.\ Prior Work.}
+Compared with \emph{FreeLunch}~\cite{BariantEtAl2024FreeLunch} (which broke $7/10$-round Griffin in several hours via Gr\"obner bases), our $7/10$-round KoalaBear witnesses solve in $42.2\text{ s}$ ($< 260\text{ MB}$ RAM) and scale directly to $8/10$-round KoalaBear ($1{,}770\text{ s}$, $< 260\text{ MB}$) and $6/9$-round $64$-bit Goldilocks ($625\text{ s}$, $< 750\text{ MB}$). Compared with \emph{CheapLunch}~\cite{BakEtAl2025CheapLunch} and \emph{Resultants Meet Resultant}~\cite{BakEtAl2026Resultants}—which target multi-output $\CICO$-2 / SFTM via multivariate resultants—our work operates strictly in the harder single-output $\CICO$-1 setting ($x_0 = 0 \to y_0 = 0$), achieves strict $O(D)$ streaming memory, and uncovers the wide-width Theorems~\ref{thm:thm8ab}--\ref{thm:thm8c} degree collapses together with the exact Theorem~\ref{thm:thm8d} saturation boundaries.
+
+\section{Formal Verification in Lean~4 and Reproducibility}\label{sec:formal}
+
+To guarantee mathematical soundness beyond floating-point or heuristic approximations, we formalized the five core algebraic pillars supporting this paper (and our companion Poseidon2 study) in a standalone, zero-dependency Lean~4.36.0 library \texttt{CryptoAlgebra} ($1{,}598$ lines across $7$ files, zero Mathlib, zero \texttt{sorry}, zero \texttt{native\_decide}). Table~\ref{tab:lean_map} maps our results to their machine-checked Lean theorems and exact \texttt{\#print axioms} output.
+
+\begin{table}[ht]
+\centering
+\caption{Zero-dependency Lean~4.36.0 verification summary (\texttt{CryptoAlgebra}, $16/16$ Lake jobs, $0$ errors, $0$ warnings).}
+\label{tab:lean_map}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean~4 Theorem & Axioms Used \\
+\midrule
+Lemma~\ref{lem:blockkron}, Eq.~\eqref{eq:M4HL_inv} & \texttt{blockKron\_left\_inv}, \texttt{M4\_HL\_adj\_mul} & \texttt{[propext, Choice, Quot]} \\
+Proposition~\ref{prop:lucas} & \texttt{lucasResultant\_mul\_A2\_pow\_eq\_zero} & \texttt{[propext]} \\
+Proposition~\ref{prop:cyclic} & \texttt{euclidRowMaxDeg\_exact}, \texttt{cyclic\_wraparound\_recovery} & \texttt{[propext, Choice, Quot]} \\
+Proposition~\ref{prop:coset} & \texttt{expToCoset\_cosetToExp}, \texttt{multi\_coset\_dft\_folding} & \texttt{[propext, Choice, Quot]} \\
+Goldilocks $\omega_{16} = 2^{12}$ & \texttt{goldilocks\_omega16\_order} & \emph{none} (empty!) \\
+Eqs.~\eqref{eq:thm8b_deg}, \eqref{eq:thm8c_deg} & \texttt{griffinDeg\_closed\_form}, \texttt{witness49/50/51\_exact\_deg} & \texttt{[propext, Quot]} \\
+Theorem~\ref{thm:thm8d}(2) & \texttt{griffin\_Vminus\_nat\_solutions} & \texttt{[propext, Choice, Quot]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All $17$ Griffin witnesses (together with $34$ companion Poseidon2 witnesses) are independently verified in $33\text{ ms}$ by running \texttt{python3 -I -B ../code/verify\_all\_witnesses.py}, which performs an AST self-audit confirming zero \texttt{float} literals and zero true-division (\texttt{ast.Div}) operators.
+
+\bibliographystyle{amsplain}
+\bibliography{refs}
+
+\end{document}

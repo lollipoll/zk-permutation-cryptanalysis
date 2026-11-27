@@ -1,0 +1,35 @@
+\providecommand{\bysame}{\leavevmode\hbox to3em{\hrulefill}\thinspace}
+\providecommand{\MR}{\relax\ifhmode\unskip\space\fi MR }
+% \MRhref is called by the amsart/book/proc definition of \MR.
+\providecommand{\MRhref}[2]{%
+  \href{http://www.ams.org/mathscinet-getitem?mr=#1}{#2}
+}
+\providecommand{\href}[2]{#2}
+\begin{thebibliography}{1}
+
+\bibitem{BakEtAl2025CheapLunch}
+Antoine Bak, Augustin Bariant, Aur{\'e}lien Boeuf, Pierre Briaud, Morten
+  {\O}ygarden, and Atharva Phanse, \emph{The algebraic {CheapLunch}: Extending
+  {FreeLunch} attacks on arithmetization-oriented primitives beyond {CICO}-1},
+  2025, IACR Cryptology ePrint Archive, Paper 2025/2040.
+
+\bibitem{BakEtAl2026Resultants}
+Antoine Bak, Augustin Bariant, Ma{\"e}l Hostettler, and Vincent Neiger,
+  \emph{Resultants meet resultant: Improving {CICO}-1 and {CICO}-2 attacks on
+  {ZK}-friendly permutations}, 2026, IACR Cryptology ePrint Archive, Paper
+  2026/1281.
+
+\bibitem{BariantEtAl2024FreeLunch}
+Augustin Bariant, Aur{\'e}lien Boeuf, Axel Lemoine, Irati~Manterola Ayala,
+  Morten {\O}ygarden, L{\'e}o Perrin, and H{\aa}vard Raddum, \emph{The
+  algebraic {FreeLunch}: Efficient {G}r{\"o}bner basis attacks against
+  arithmetization-oriented primitives}, Advances in Cryptology -- CRYPTO 2024,
+  LNCS, Springer, 2024, ePrint 2024/347.
+
+\bibitem{GrassiEtAl2023Griffin}
+Lorenzo Grassi, Yonglin Hao, Christian Rechberger, Markus Schofnegger, Roman
+  Walch, and Qingju Wang, \emph{Horst meets fluid-{SPN}: {G}riffin for
+  zero-knowledge applications}, Advances in Cryptology -- CRYPTO 2023, LNCS,
+  vol. 14083, Springer, 2023, pp.~573--606.
+
+\end{thebibliography}

@@ -1,0 +1,6 @@
+name = "crypto_algebra"
+version = "0.1.0"
+defaultTargets = ["CryptoAlgebra"]
+
+[[lean_lib]]
+name = "CryptoAlgebra"

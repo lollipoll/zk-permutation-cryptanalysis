@@ -1,0 +1,22 @@
+# Lean build artifacts
+lean/.lake/
+
+# Compiled Rust binaries
+code/bin/
+
+# Python caches
+**/__pycache__/
+*.pyc
+
+# LaTeX build intermediates
+*.aux
+*.log
+*.out
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Local submission packaging & social drafts
+bundles/
+outreach/

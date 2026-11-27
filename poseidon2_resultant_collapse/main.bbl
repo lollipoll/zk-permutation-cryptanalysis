@@ -1,0 +1,36 @@
+\providecommand{\bysame}{\leavevmode\hbox to3em{\hrulefill}\thinspace}
+\providecommand{\MR}{\relax\ifhmode\unskip\space\fi MR }
+% \MRhref is called by the amsart/book/proc definition of \MR.
+\providecommand{\MRhref}[2]{%
+  \href{http://www.ams.org/mathscinet-getitem?mr=#1}{#2}
+}
+\providecommand{\href}[2]{#2}
+\begin{thebibliography}{1}
+
+\bibitem{BakEtAl2026Bounties}
+Antoine Bak, Augustin Bariant, Aur{\'e}lien Boeuf, Ma{\"e}l Hostettler, and
+  Guilhem Jazeron, \emph{Claiming bounties on small scale {P}oseidon and
+  {P}oseidon2 instances using resultant-based algebraic attacks}, 2026, IACR
+  Cryptology ePrint Archive, Paper 2026/150.
+
+\bibitem{BakEtAl2026Resultants}
+Antoine Bak, Augustin Bariant, Ma{\"e}l Hostettler, and Vincent Neiger,
+  \emph{Resultants meet resultant: Improving {CICO}-1 and {CICO}-2 attacks on
+  {ZK}-friendly permutations}, 2026, IACR Cryptology ePrint Archive, Paper
+  2026/1281.
+
+\bibitem{GrassiEtAl2021Poseidon}
+Lorenzo Grassi, Dmitry Khovratovich, Christian Rechberger, Arnab Roy, and
+  Markus Schofnegger, \emph{Poseidon: A new hash function for zero-knowledge
+  proof systems}, 30th USENIX Security Symposium, 2021, pp.~519--535.
+
+\bibitem{GrassiEtAl2023Poseidon2}
+Lorenzo Grassi, Dmitry Khovratovich, and Markus Schofnegger, \emph{Poseidon2: A
+  faster version of the poseidon hash function}, Progress in Cryptology --
+  AFRICACRYPT 2023, LNCS, vol. 14064, Springer, 2023, pp.~177--203.
+
+\bibitem{Vitto2026Slipway}
+Giuseppe Vitto, \emph{Slipway: Accessing finite subspace trails in {P}oseidon},
+  2026, IACR Cryptology ePrint Archive, Paper 2026/1579.
+
+\end{thebibliography}
