@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use these cryptanalysis manuscripts, CICO witnesses, Rust engines, or Lean 4 kernel, please cite this archive."
+type: software
+title: "Algebraic Cryptanalysis of Unmodified Griffin and Poseidon2"
+authors:
+  - family-names: "Rehwaldt"
+    given-names: "Seth"
+repository-code: "https://github.com/lollipoll/zk-permutation-cryptanalysis"
+url: "https://github.com/lollipoll/zk-permutation-cryptanalysis"
+doi: "10.5281/zenodo.24642740"
+license: MIT
+version: "1.0.0"
+date-released: "2026-11-28"
+keywords:
+  - "algebraic cryptanalysis"
+  - "Griffin"
+  - "Poseidon2"
+  - "CICO"
+  - "zero-knowledge"
+  - "Lean 4"
+  - "finite fields"

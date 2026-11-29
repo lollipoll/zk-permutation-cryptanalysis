@@ -1,6 +1,10 @@
 # Algebraic Cryptanalysis of Unmodified Griffin and Poseidon2
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24642740.svg)](https://doi.org/10.5281/zenodo.24642740)
+
 **Author:** Seth Rehwaldt  
+**Repository:** <https://github.com/lollipoll/zk-permutation-cryptanalysis>  
+**Zenodo DOI (all versions):** <https://doi.org/10.5281/zenodo.24642740> (`v1.0.0`: <https://doi.org/10.5281/zenodo.24642741>)  
 **Contents:** Two research manuscripts (AMS LaTeX + compiled PDFs), a shared zero-dependency Lean 4.36.0 algebraic kernel (`CryptoAlgebra`), an AST-audited zero-float witness & obstruction verification suite (`51/51` explicit CICO witnesses verified in `31 ms`), and six zero-dependency, zero-warning Rust solver engines.
 
 ---
